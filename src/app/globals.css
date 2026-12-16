@@ -492,7 +492,6 @@ body {
   border: 1px solid var(--border); border-radius: var(--r-lg);
   padding: 30px; position: relative; overflow: hidden;
   transition: border-color 160ms var(--ease-out);
-  cursor: pointer;
 }
 
 .feat .cg { display: none; }

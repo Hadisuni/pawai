@@ -191,7 +191,7 @@ export default function DemoCinema() {
       <div className="cinema-controls" role="group" aria-label="Demo playback controls">
         {!started ? (
           <button type="button" className="btn btn--pri btn--lg" data-mag onClick={handlePlay}>
-            ▶ Play cinema demo
+            Play the demo
           </button>
         ) : (
           <>

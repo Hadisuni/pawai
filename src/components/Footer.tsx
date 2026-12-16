@@ -50,7 +50,7 @@ export default function Footer() {
           <div>
             <Link className="brand" href="/" aria-label="PAWai — home">
               <PawLogo size={28} />
-              PAW<b>ai</b>
+              <span>PAW<b>ai</b></span>
             </Link>
             <p>Urgency guidance and vet-ready summaries for dogs and cats, any time of day.</p>
             <div className="footer__social" aria-label="Follow PAWai on social media">
