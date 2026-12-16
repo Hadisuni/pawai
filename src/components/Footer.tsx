@@ -52,7 +52,7 @@ export default function Footer() {
               <PawLogo size={28} />
               PAW<b>ai</b>
             </Link>
-            <p>The AI health companion for every pet. Calm, organized guidance, any hour of the day.</p>
+            <p>Urgency guidance and vet-ready summaries for dogs and cats, any time of day.</p>
             <div className="footer__social" aria-label="Follow PAWai on social media">
               {SOCIAL_LINKS.map((s) => (
                 <a key={s.label} href={s.href} aria-label={s.label} target="_blank" rel="noopener noreferrer">
@@ -92,7 +92,7 @@ export default function Footer() {
         </div>
         <div className="footer__bot">
           <span>© 2026 PAWai. PAWai is not a substitute for emergency veterinary care.</span>
-          <span>Made with 🐾 for animals everywhere</span>
+          <span>Made for pets and the people who look after them</span>
         </div>
       </div>
     </footer>

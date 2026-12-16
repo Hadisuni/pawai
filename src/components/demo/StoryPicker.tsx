@@ -24,7 +24,7 @@ export default function StoryPicker({
             className={`cinema-tab${selected ? ' is-active' : ''}`}
             onClick={() => onSelect(s.id)}
           >
-            <span className="cinema-tab__icon" aria-hidden="true">{s.icon}</span>
+            <span className="cinema-tab__icon" aria-hidden="true">{s.petName.charAt(0)}</span>
             <span className="cinema-tab__name">{s.petName}</span>
             <span className="cinema-tab__sub">{s.title}</span>
           </button>

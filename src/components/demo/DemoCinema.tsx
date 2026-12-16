@@ -212,7 +212,7 @@ export default function DemoCinema() {
                 onClick={togglePause}
                 aria-label={paused ? 'Resume demo' : 'Pause demo'}
               >
-                {paused ? '▶ Resume' : '❚❚ Pause'}
+                {paused ? 'Resume' : 'Pause'}
               </button>
             )}
             {!reduceMotion && (

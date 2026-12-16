@@ -63,11 +63,11 @@ export default function WelcomeForm() {
       return;
     }
     if (!ageBucket) {
-      setError('Please pick an age range — “Not sure” is fine.');
+      setError('Please pick an age range. “Not sure” is fine.');
       return;
     }
     if (!sexNeutered) {
-      setError('Please pick an option — “Not sure” is fine.');
+      setError('Please pick an option. “Not sure” is fine.');
       return;
     }
     setError(null);
@@ -81,7 +81,7 @@ export default function WelcomeForm() {
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('That email address doesn’t look right — please check it.');
+      setError('That email address doesn’t look right. Please check it.');
       return;
     }
     if (!consent) {
@@ -255,7 +255,7 @@ export default function WelcomeForm() {
 
       <p className="welcome-form__note">
         {step === 1
-          ? 'Two quick steps — under a minute. No card, no account.'
+          ? 'Two quick steps, under a minute. No card, no account.'
           : 'Your email is only used for summaries you ask for. Phone is never required.'}
       </p>
     </form>

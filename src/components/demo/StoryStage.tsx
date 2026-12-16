@@ -40,7 +40,7 @@ export default function StoryStage({
     <div className="cinema-stage">
       <div className="cinema-stage__main">
         <header className="cinema-stage__patient">
-          <span className="cinema-stage__icon" aria-hidden="true">{story.icon}</span>
+          <span className="cinema-stage__icon" aria-hidden="true">{story.petName.charAt(0)}</span>
           <div>
             <h3 className="cinema-stage__pet">{story.petName}</h3>
             <p className="cinema-stage__line">{story.patientLine}</p>
