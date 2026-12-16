@@ -9,7 +9,7 @@ export default function Header() {
       <div className="nav__i">
         <Link className="brand" href="/" aria-label="PAWai — home">
           <PawLogo size={30} />
-          PAW<b>ai</b>
+          <span>PAW<b>ai</b></span>
         </Link>
         <nav className="nav__l" aria-label="Main navigation">
           <Link href="/#features">Features</Link>

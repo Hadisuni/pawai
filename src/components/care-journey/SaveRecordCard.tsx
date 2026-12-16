@@ -57,7 +57,7 @@ export default function SaveRecordCard({ pet, concern, summaryText }: SaveRecord
       });
       if (res.ok) {
         // Phase 0 returns a private record link when persistent storage is
-        // live; keep it on the session so the dashboard's Care Card can
+        // live; keep it on the session so the dashboard's care card can
         // surface it. Absent recordUrl (storage not configured) is normal.
         const data = (await res.json().catch(() => null)) as { recordUrl?: string } | null;
         if (data?.recordUrl) {
@@ -75,7 +75,7 @@ export default function SaveRecordCard({ pet, concern, summaryText }: SaveRecord
   if (status === 'sent') {
     return (
       <div className="vsummary" style={{ textAlign: 'center' }}>
-        <div className="vsummary__hd">📬 On its way!</div>
+        <div className="vsummary__hd">Sent. Check your inbox</div>
         <p style={{ fontSize: '0.92rem', color: 'var(--tx2)', lineHeight: 1.65 }}>
           Check your inbox — {pet.name}&apos;s vet-ready summary has been emailed to you,
           so it&apos;s there whenever the appointment comes.
@@ -88,7 +88,7 @@ export default function SaveRecordCard({ pet, concern, summaryText }: SaveRecord
               target="_blank"
               rel="noopener noreferrer"
             >
-              🪪 Open {pet.name}&apos;s Care Card
+              Open {pet.name}&apos;s care card
             </a>
             <p style={{ fontSize: '0.78rem', color: 'var(--tx3)', lineHeight: 1.6, marginTop: 8 }}>
               Your private record link — it&apos;s in the email too. It&apos;s
@@ -102,7 +102,7 @@ export default function SaveRecordCard({ pet, concern, summaryText }: SaveRecord
 
   return (
     <form className="vsummary" onSubmit={handleSubmit} aria-label="Email this summary">
-      <div className="vsummary__hd">💌 Email me a copy</div>
+      <div className="vsummary__hd">Email me a copy</div>
       <p style={{ fontSize: '0.9rem', color: 'var(--tx2)', lineHeight: 1.6, marginBottom: 14 }}>
         Get {pet.name}&apos;s vet-ready summary in your inbox — ready to bring to the clinic.
       </p>
