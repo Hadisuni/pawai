@@ -242,7 +242,63 @@ body {
   .nav__i { padding: 0 16px; gap: 12px; }
   .nav__r { gap: 8px; }
   .nav__login { display: none; }
-  .theme-toggle {
+  .theme-toggle { width: 32px; height: 32px; font-size: 13px; flex-shrink: 0; }
+  .btn--sm { padding: 8px 14px; font-size: 0.8rem; }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  font-family: var(--font-d);
+  font-weight: 500;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+  color: var(--tx1);
+}
+
+.brand svg { width: 30px; height: 30px; }
+.brand b { color: var(--teal); }
+
+.nav__l { display: flex; gap: 32px; margin-left: 4px; }
+
+.nav__l a {
+  color: var(--tx2);
+  font-weight: 500;
+  font-size: 0.88rem;
+  position: relative;
+  transition: color 0.15s;
+}
+
+.nav__l a::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: var(--teal);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s var(--ease-spring);
+}
+
+.nav__l a:hover { color: var(--tx1); }
+.nav__l a:hover::after { transform: scaleX(1); }
+
+.nav__r { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+
+.nav__login {
+  color: var(--tx2);
+  font-weight: 500;
+  font-size: 0.88rem;
+  transition: color 0.15s;
+}
+
+.nav__login:hover { color: var(--teal); }
+
+.theme-toggle {
   display: grid;
   place-items: center;
   width: 36px;
