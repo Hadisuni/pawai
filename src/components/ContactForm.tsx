@@ -83,7 +83,7 @@ export default function ContactForm() {
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            placeholder="(778) 900-4775"
+            placeholder="(604) 555-0123"
             autoComplete="tel"
           />
         </div>
