@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ConversationProvider, useConversation } from '@elevenlabs/react';
 import type { PetInfo } from '@/lib/session';
-import type { RecordEntry } from '@/lib/record';
+import { addRecordEntry, type NewRecordEntry, type RecordEntry } from '@/lib/record';
 
 // The Care Agent is a SEPARATE ElevenLabs agent from the public support
 // widget: its prompt, first message, and dynamic-variable contract are
@@ -83,6 +83,56 @@ function petVariables(pet: PetInfo, entries: RecordEntry[], latestSummary?: Summ
   };
 }
 
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
+const today = () => new Date().toISOString().slice(0, 10);
+
+// Turns one client-tool call from the Care Agent into a record entry.
+// Returns null when a required field is missing, so nothing half-filled is
+// written to the pet's record.
+function toEntry(kind: string, p: Record<string, unknown>): NewRecordEntry | null {
+  switch (kind) {
+    case 'weight': {
+      const value = str(p.value);
+      if (!value) return null;
+      return { type: 'weight', value, unit: str(p.unit) || 'kg', date: str(p.date) || today(), notes: str(p.notes) || undefined };
+    }
+    case 'vaccination': {
+      const vaccine = str(p.vaccine);
+      if (!vaccine) return null;
+      return {
+        type: 'vaccination', vaccine, dateGiven: str(p.date_given) || today(),
+        nextDue: str(p.next_due) || undefined, vetName: str(p.vet_name) || undefined, notes: str(p.notes) || undefined,
+      };
+    }
+    case 'medication': {
+      const name = str(p.name);
+      if (!name) return null;
+      return {
+        type: 'medication', name, dose: str(p.dose) || undefined, frequency: str(p.frequency) || undefined,
+        startDate: str(p.start_date) || undefined, notes: str(p.notes) || undefined,
+      };
+    }
+    case 'wellness': {
+      const score = Math.round(Number(p.score));
+      if (!Number.isFinite(score) || score < 1 || score > 5) return null;
+      return { type: 'qol', score, date: today(), notes: str(p.notes) || undefined };
+    }
+    case 'reminder': {
+      const title = str(p.title);
+      const due = str(p.due);
+      if (!title || !due) return null;
+      return { type: 'reminder', title, due, done: false };
+    }
+    case 'note': {
+      const text = str(p.text);
+      if (!text) return null;
+      return { type: 'note', text: text.slice(0, 2000) };
+    }
+    default:
+      return null;
+  }
+}
+
 function greetingFor(pet: PetInfo): string {
   return `Hi — I can help with ${pet.name}'s record, symptoms, reminders, or prepare a vet-ready summary. What would you like to do?`;
 }
@@ -105,10 +155,55 @@ function CareAgentPanel({ pet, entries, latestSummary, onStartHealthCheck, onNav
   const [error, setError] = useState<string | null>(null);
   const [callMode, setCallMode] = useState<'text' | 'voice' | null>(null);
   const [draft, setDraft] = useState('');
+  const [savedCount, setSavedCount] = useState(0);
+  const transcriptRef = useRef<Msg[]>([]);
+  const conversationSavedRef = useRef(false);
+
+  // Every update the agent hears is written straight onto the pet's record.
+  // The agent calls these client tools (they must also be added to the Care
+  // Agent in ElevenLabs with the same names); each one returns a short result
+  // the agent can say back, so it never claims a save that didn't happen.
+  function saveFromAgent(kind: string) {
+    return async (params: unknown) => {
+      const entry = toEntry(kind, (params ?? {}) as Record<string, unknown>);
+      if (!entry) return 'not saved: a required detail is missing';
+      const result = addRecordEntry(entry);
+      if (!result.ok) return `not saved: ${result.error}`;
+      setSavedCount((n) => n + 1);
+      return `saved to ${pet.name}'s record`;
+    };
+  }
+
+  // When a conversation ends, keep it on the record as a note, so what the
+  // owner said is never lost even if the agent didn't call a save tool.
+  function saveConversationNote() {
+    if (conversationSavedRef.current) return;
+    const lines = transcriptRef.current;
+    if (!lines.some((m) => m.speaker === 'owner')) return;
+    conversationSavedRef.current = true;
+    const body = lines.map((m) => `${m.speaker === 'ai' ? 'PAWai' : 'Owner'}: ${m.text}`).join('\n');
+    const result = addRecordEntry({
+      type: 'note',
+      text: `Care Agent conversation, ${today()}:\n${body}`.slice(0, 2000),
+    });
+    if (result.ok) setSavedCount((n) => n + 1);
+  }
+  const saveNoteRef = useRef(saveConversationNote);
+  useEffect(() => { saveNoteRef.current = saveConversationNote; });
 
   const conversation = useConversation({
+    clientTools: {
+      save_weight: saveFromAgent('weight'),
+      save_vaccination: saveFromAgent('vaccination'),
+      save_medication: saveFromAgent('medication'),
+      save_wellness: saveFromAgent('wellness'),
+      add_reminder: saveFromAgent('reminder'),
+      save_note: saveFromAgent('note'),
+    },
     onMessage: (props) => {
-      setTranscript((t) => [...t, { speaker: props.role === 'user' ? 'owner' : 'ai', text: stripVoiceTags(props.message) }]);
+      const msg: Msg = { speaker: props.role === 'user' ? 'owner' : 'ai', text: stripVoiceTags(props.message) };
+      transcriptRef.current = [...transcriptRef.current, msg];
+      setTranscript((t) => [...t, msg]);
     },
     onError: (message) => {
       console.warn('[PAWai] Care Agent error:', message);
@@ -116,6 +211,7 @@ function CareAgentPanel({ pet, entries, latestSummary, onStartHealthCheck, onNav
     },
     onDisconnect: (details) => {
       console.warn('[PAWai] Care Agent disconnected:', details);
+      saveNoteRef.current();
       setCallMode(null);
       if (details.reason === 'user') return;
       const raw = details.reason === 'error' ? details.message : details.closeReason ?? '';
@@ -130,13 +226,16 @@ function CareAgentPanel({ pet, entries, latestSummary, onStartHealthCheck, onNav
   // Never leave a live connection running once the panel is closed/unmounted.
   const endSessionRef = useRef(conversation.endSession);
   useEffect(() => { endSessionRef.current = conversation.endSession; }, [conversation.endSession]);
-  useEffect(() => () => { endSessionRef.current(); }, []);
+  useEffect(() => () => { saveNoteRef.current(); endSessionRef.current(); }, []);
 
   const connected = conversation.status === 'connected' || conversation.status === 'connecting';
   const live = CARE_AGENT_LIVE && !!AGENT_ID;
 
   async function startText() {
     setError(null);
+    transcriptRef.current = [];
+    conversationSavedRef.current = false;
+    setTranscript([]);
     if (!live) return;
     setCallMode('text');
     try {
@@ -156,6 +255,9 @@ function CareAgentPanel({ pet, entries, latestSummary, onStartHealthCheck, onNav
 
   async function startVoice() {
     setError(null);
+    transcriptRef.current = [];
+    conversationSavedRef.current = false;
+    setTranscript([]);
     if (!live) return;
     setCallMode('voice');
     try {
@@ -182,7 +284,9 @@ function CareAgentPanel({ pet, entries, latestSummary, onStartHealthCheck, onNav
     const text = draft.trim();
     if (!text) return;
     conversation.sendUserMessage(text);
-    setTranscript((t) => [...t, { speaker: 'owner', text }]);
+    const msg: Msg = { speaker: 'owner', text };
+    transcriptRef.current = [...transcriptRef.current, msg];
+    setTranscript((t) => [...t, msg]);
     setDraft('');
   }
 
@@ -303,6 +407,12 @@ function CareAgentPanel({ pet, entries, latestSummary, onStartHealthCheck, onNav
         <p style={{ color: 'var(--tx3)', fontSize: '0.86rem', lineHeight: 1.6, margin: 0 }}>
           Free-form chat isn&apos;t live yet — it launches once it can genuinely use
           {' '}{pet.name}&apos;s profile. Meanwhile, the quick actions above still work today.
+        </p>
+      )}
+
+      {savedCount > 0 && (
+        <p role="status" style={{ color: 'var(--teal)', fontSize: '0.84rem', margin: 0 }}>
+          Saved {savedCount} {savedCount === 1 ? 'update' : 'updates'} to {pet.name}&apos;s record on this device.
         </p>
       )}
 

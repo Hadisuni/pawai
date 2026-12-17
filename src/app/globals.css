@@ -1656,3 +1656,6 @@ section textarea::placeholder {
 .plan-faq { display: grid; gap: 18px; }
 .plan-faq dt { color: var(--tx1); font-weight: 600; margin-bottom: 4px; }
 .plan-faq dd { margin: 0; color: var(--tx2); line-height: 1.6; }
+
+.callcard__ctrl--on { background: var(--teal); color: var(--btn-pri-tx); border-color: transparent; }
+.callcard__ctrl:disabled { opacity: 0.45; cursor: default; }
