@@ -13,18 +13,19 @@ export const metadata: Metadata = {
 const FREE = [
   'Urgency check with all four levels, from routine to emergency',
   'Chat about what you are seeing',
-  'Vet-ready summary for one visit',
+  'Vet-ready summary after every check',
+  'Your pet’s record on this device',
   'Emergency steps and when to go now',
   'Articles and the evidence library',
 ];
 
-const PLUS = [
-  'Your pet’s history saved and synced on every device',
-  'More than one pet on one account',
-  'Reminders for vaccines, medicines and weight checks',
-  'A care card PDF to hand to any clinic',
-  'More time with the voice assistant',
-  'Share the record with family',
+const PLUS: Array<{ title: string; soon?: boolean }> = [
+  { title: 'Send the record to your vet with one secure link' },
+  { title: 'Reminders by email for vaccines, medicines and weigh-ins' },
+  { title: 'Share the record with family and pet sitters' },
+  { title: 'Several pets, synced on every device' },
+  { title: 'More time with the voice care assistant' },
+  { title: 'Flying with your pet: travel paperwork help', soon: true },
 ];
 
 const FAQ: Array<[string, string]> = [
@@ -35,6 +36,10 @@ const FAQ: Array<[string, string]> = [
   [
     'Is PAWai Plus veterinary advice?',
     'No. PAWai organizes information and helps you prepare for your vet. It does not diagnose or prescribe. Plus adds records and reminders, not medical advice.',
+  ],
+  [
+    'Does PAWai issue travel health certificates?',
+    'No. A licensed veterinarian examines your pet and signs the certificate, and some countries require a government-accredited vet. Plus will help you get the paperwork and records ready for that visit.',
   ],
   [
     'Am I paying anything by joining?',
@@ -52,8 +57,8 @@ export default function PlusPage() {
             Keep your pet&apos;s whole story in one place.
           </h1>
           <p className="hero__lead" data-r data-d="2" style={{ margin: '0 auto' }}>
-            Plus saves every check, reminder and summary so the next vet visit starts with the full picture.
-            The urgency check stays free.
+            PAWai is free. Plus opens after the free plan launches and adds the things that save you time around a vet
+            visit: the record goes to the clinic, reminders come to you, and family sees the same history.
           </p>
         </div>
       </section>
@@ -79,7 +84,12 @@ export default function PlusPage() {
             <p className="plan__alt">or CA$39 a year</p>
             <p className="plan__lead">Everything in Free, and:</p>
             <ul className="plan__list">
-              {PLUS.map((item) => <li key={item}>{item}</li>)}
+              {PLUS.map((item) => (
+                <li key={item.title}>
+                  {item.title}
+                  {item.soon && <span className="plan__soon">Coming soon</span>}
+                </li>
+              ))}
             </ul>
             <a href="#waitlist" className="btn btn--pri btn--md" style={{ justifyContent: 'center' }}>
               Join the waitlist
