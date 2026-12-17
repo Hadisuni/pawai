@@ -67,6 +67,7 @@ export default function Footer() {
               <li><Link href="/#symptom-checker">Symptom checker</Link></li>
               <li><Link href="/#health-timeline">Health record</Link></li>
               <li><Link href="/demo">AI Care Journey</Link></li>
+              <li><Link href="/plus">PAWai Plus</Link></li>
             </ul>
           </div>
           <div>
