@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AICareJourney from '@/components/AICareJourney';
+import { primeSpeech } from '@/hooks/useSpeech';
 import SaveRecordCard from '@/components/care-journey/SaveRecordCard';
 import { hasCompleteProfile, saveSession, clearSession, useSession } from '@/lib/session';
 import { clearRecord, useRecord, type RecordEntry } from '@/lib/record';
@@ -103,6 +104,13 @@ export default function DashboardClient({ auth }: { auth?: AuthIdentity } = {}) 
   const readiness = computeReadiness(pet, entries);
   const missingPrompts = readiness.signals.filter((s) => s.prompt !== null);
 
+  // Opening the guided check is the tap that unlocks speech on iOS, so the
+  // first spoken line can play after the view switches.
+  function openCheck() {
+    primeSpeech();
+    setView('check');
+  }
+
   function scrollTo(id: string) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -119,7 +127,7 @@ export default function DashboardClient({ auth }: { auth?: AuthIdentity } = {}) 
   // Agent's nav targets (reminders, wellness, and the check flow itself).
   function handleReadinessSelect(target: ReadinessSignal['target']) {
     if (target === 'check') {
-      setView('check');
+      openCheck();
       return;
     }
     const ids: Record<Exclude<ReadinessSignal['target'], 'check'>, string> = {
@@ -151,7 +159,7 @@ export default function DashboardClient({ auth }: { auth?: AuthIdentity } = {}) 
       pet={pet}
       entries={entries}
       latestSummary={latestSummary}
-      onStartHealthCheck={() => setView('check')}
+      onStartHealthCheck={() => openCheck()}
       onNavigate={handleNavigate}
     />
   );
@@ -331,7 +339,7 @@ export default function DashboardClient({ auth }: { auth?: AuthIdentity } = {}) 
                 <button type="button" className="btn btn--ghost btn--sm" onClick={() => scrollTo('vet-summary-section')}>
                   📄 Prepare Vet-Ready Summary
                 </button>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setView('check')}>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => openCheck()}>
                   🩺 Check a health concern
                 </button>
               </div>
@@ -361,7 +369,7 @@ export default function DashboardClient({ auth }: { auth?: AuthIdentity } = {}) 
                   Worried about something? Structured questions, about 3 minutes,
                   ending in a vet-ready summary.
                 </p>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setView('check')}>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => openCheck()}>
                   Start health concern check
                 </button>
               </div>
@@ -398,7 +406,7 @@ export default function DashboardClient({ auth }: { auth?: AuthIdentity } = {}) 
                 <p style={{ color: 'var(--tx3)', fontSize: '0.9rem' }}>
                   Your first health check ends in a vet-ready summary. It will live here.
                 </p>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setView('check')}>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => openCheck()}>
                   Start Health Check
                 </button>
               </div>

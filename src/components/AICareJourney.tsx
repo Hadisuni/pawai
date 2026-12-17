@@ -8,6 +8,7 @@ import TimelinePanel from './care-journey/TimelinePanel';
 import SummaryCard from './care-journey/SummaryCard';
 import SaveRecordCard from './care-journey/SaveRecordCard';
 import { useSpeech } from '@/hooks/useSpeech';
+import { useListen, matchAnswer, type ListenError } from '@/hooks/useListen';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { loadSession, useSession } from '@/lib/session';
 import { addRecordEntry } from '@/lib/record';
@@ -75,6 +76,8 @@ export default function AICareJourney({ autoStart, demo }: { autoStart?: boolean
     : 'Max — Dog — 6 years — Neutered Male';
 
   const speech = useSpeech();
+  const listen = useListen();
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false);
@@ -186,6 +189,7 @@ export default function AICareJourney({ autoStart, demo }: { autoStart?: boolean
     setAwaitingInput(false);
     setBranch(b);
     appendOwner(b.patientLine);
+    setVoiceNote(null);
     setPhase('asking');
     setStepIndex(-1);
     appendAI(b.intro, () => scheduleAutoAdvance(() => goToStep(b, 0), 900));
@@ -212,6 +216,7 @@ export default function AICareJourney({ autoStart, demo }: { autoStart?: boolean
     cancelPending();
     setAwaitingInput(false);
     appendOwner(opt.label);
+    setVoiceNote(null);
     setPicks((p) => { const next = [...p]; next[idx] = opt.label; return next; });
     setPoints((pt) => pt + opt.points);
     if (opt.finding) setFindings((f) => [...f, { id: uid(), ...opt.finding! }]);
@@ -249,6 +254,39 @@ export default function AICareJourney({ autoStart, demo }: { autoStart?: boolean
         handlePickBranch(b);
       }, 900);
     });
+  }
+
+  // Answer by voice: one tap opens the mic for one phrase, which is matched
+  // to the answers on screen. Nothing is guessed: an unclear phrase asks the
+  // owner to tap instead, because the answer goes into the pet's record.
+  async function handleVoiceAnswer() {
+    if (!awaitingRef.current) return;
+    setVoiceNote(null);
+    speech.cancel();
+    const onPicker = phase === 'picker';
+    const labels = onPicker
+      ? BRANCHES.map((b) => b.label)
+      : branch && stepIndex >= 0 ? branch.steps[stepIndex].options.map((o) => o.label) : [];
+    if (!labels.length) return;
+    try {
+      const heard = await listen.listenOnce();
+      const i = matchAnswer(heard, labels);
+      if (i < 0) {
+        setVoiceNote(`I heard "${heard.split(' | ')[0]}". Tap the answer that fits best.`);
+        return;
+      }
+      if (onPicker) handlePickBranch(BRANCHES[i]);
+      else if (branch) handleChoose(branch, stepIndex, branch.steps[stepIndex].options[i]);
+    } catch (err) {
+      const e = err as ListenError;
+      setVoiceNote(
+        e === 'denied'
+          ? 'Microphone access is off for this site. You can still tap an answer.'
+          : e === 'no-speech'
+            ? "I didn't hear anything. Tap the mic and try again, or tap an answer."
+            : "Voice answers aren't working in this browser right now. Tap an answer instead.",
+      );
+    }
   }
 
   function handleReplay() {
@@ -401,6 +439,18 @@ export default function AICareJourney({ autoStart, demo }: { autoStart?: boolean
               >
                 {speech.muted ? '🔇' : '🔊'}
               </button>
+              {driven && listen.supported && (
+                <button
+                  type="button"
+                  className={`callcard__ctrl${listen.listening ? ' callcard__ctrl--on' : ''}`}
+                  onClick={listen.listening ? listen.stop : handleVoiceAnswer}
+                  disabled={!awaitingInput && !listen.listening}
+                  aria-label={listen.listening ? 'Stop listening' : 'Answer by voice'}
+                  aria-pressed={listen.listening}
+                >
+                  🎙
+                </button>
+              )}
               <button
                 type="button"
                 className="callcard__ctrl callcard__ctrl--end"
@@ -434,6 +484,12 @@ export default function AICareJourney({ autoStart, demo }: { autoStart?: boolean
                 <p className="convo__empty">Tap &ldquo;Start the Conversation&rdquo; to begin.</p>
               )}
             </div>
+
+            {driven && awaitingInput && (listen.listening || voiceNote) && (
+              <p className="convo__empty" role="status" style={{ marginTop: 8 }}>
+                {listen.listening ? 'Listening… say your answer.' : voiceNote}
+              </p>
+            )}
 
             {!scripted && phase === 'picker' && awaitingInput && (
               <div className="convo__choices" role="group" aria-label={pickerQuestionFor(petName)}>
