@@ -18,6 +18,7 @@ const db = {
 };
 let dbConfigured = true;
 let dbQueryCount = 0;
+let lastOwnerNameParam: string | null | undefined;
 
 function fakeQuery(text: string, params: ReadonlyArray<string | null> = []): Record<string, unknown>[] {
   dbQueryCount++;
@@ -25,6 +26,7 @@ function fakeQuery(text: string, params: ReadonlyArray<string | null> = []): Rec
 
   if (sql.startsWith('INSERT INTO owners')) {
     const email = params[0] as string;
+    lastOwnerNameParam = params[1] as string | null;
     const existing = db.owners.find((o) => o.email === email);
     if (existing) {
       existing.name = existing.name ?? (params[1] as string | null);
@@ -117,6 +119,7 @@ import * as verifyRoute from '@/app/api/auth/verify/route';
 import { GET as sessionGet } from '@/app/api/auth/session/route';
 import { POST as logoutPost } from '@/app/api/auth/logout/route';
 import { safeInternalPath } from '@/lib/server/auth';
+import { resetRateLimits } from '@/lib/server/requestGuard';
 import VerifyPage from '@/app/signin/verify/page';
 
 const sha256 = (raw: string) => createHash('sha256').update(raw).digest('hex');
@@ -155,6 +158,7 @@ beforeEach(() => {
   dbQueryCount = 0;
   sentEmails = [];
   cookieValue = undefined;
+  resetRateLimits();
 });
 
 describe('sign-in link rate limiting (/api/auth/request)', () => {
@@ -356,10 +360,61 @@ describe('header session state and sign-out', () => {
     });
     cookieValue = raw;
 
-    const res = await logoutPost();
+    const res = await logoutPost(new Request('http://localhost/api/auth/logout', { method: 'POST' }));
     expect(res.status).toBe(200);
     expect(db.sessions).toHaveLength(0);
     const after = await (await sessionGet()).json();
     expect(after).toEqual({ available: true, signedIn: false });
+  });
+});
+
+describe('cross-site protection on auth routes', () => {
+  it('verify refuses a token posted from another site (login CSRF)', async () => {
+    const res = await verifyRoute.POST(
+      new Request('http://localhost/api/auth/verify', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          origin: 'https://evil.example',
+          host: 'localhost',
+        },
+        body: new URLSearchParams({ token: 'attacker-token-attacker-token-1' }).toString(),
+      }),
+    );
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('http://localhost/signin?error=invalid');
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(dbQueryCount).toBe(0);
+  });
+
+  it('logout refuses a cross-site request and keeps the session', async () => {
+    const raw = 'header-session-raw-token-00003';
+    db.owners.push({ id: randomUUID(), email: 'maya@example.com', name: null });
+    db.sessions.push({ owner_id: db.owners[0].id, token_hash: sha256(raw), expires_at: new Date(Date.now() + 60_000) });
+    cookieValue = raw;
+    const res = await logoutPost(
+      new Request('http://localhost/api/auth/logout', {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'cross-site' },
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(db.sessions).toHaveLength(1);
+  });
+
+  it('sign-in request does not rename an existing owner', async () => {
+    db.owners.push({ id: randomUUID(), email: 'maya@example.com', name: 'Maya' });
+    const res = await requestPost(
+      new Request('http://localhost/api/auth/request', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'maya@example.com', name: 'Someone Else' }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    // The real upsert overwrites name with any non-null value, so the route
+    // must pass none.
+    expect(lastOwnerNameParam).toBeNull();
+    expect(db.owners[0].name).toBe('Maya');
   });
 });
