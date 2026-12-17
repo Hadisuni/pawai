@@ -67,6 +67,7 @@ export default function Footer() {
               <li><Link href="/#symptom-checker">Symptom checker</Link></li>
               <li><Link href="/#health-timeline">Health record</Link></li>
               <li><Link href="/demo">AI Care Journey</Link></li>
+              <li><Link href="/plus">PAWai Plus</Link></li>
             </ul>
           </div>
           <div>
@@ -81,7 +82,6 @@ export default function Footer() {
             <h4>Contact</h4>
             <ul>
               <li><a href="mailto:contact.pawai.it@gmail.com">contact.pawai.it@gmail.com</a></li>
-              <li><a href="tel:+17789004775">+1 (778) 900-4775</a></li>
               <li>Vancouver, BC, Canada</li>
               <li><Link href="/help">Help center</Link></li>
               <li><Link href="/trust">Trust center</Link></li>

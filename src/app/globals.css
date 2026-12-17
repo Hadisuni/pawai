@@ -1624,3 +1624,35 @@ section textarea::placeholder {
     break-inside: avoid;
   }
 }
+
+/* ---------- PAWai Plus (waitlist) ---------- */
+.plans { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 880px; margin: 0 auto; }
+@media (max-width: 720px) { .plans { grid-template-columns: 1fr; } }
+.plan {
+  background: var(--glass); border: 1px solid var(--border); border-radius: var(--r-lg);
+  padding: 30px; display: flex; flex-direction: column; gap: 12px;
+}
+.plan--plus { border-color: rgba(var(--teal-rgb), 0.45); background: var(--raised); }
+.plan__name { font-family: var(--font-d); font-size: 1.15rem; color: var(--tx1); }
+.plan__price { font-family: var(--font-d); font-size: 2.2rem; color: var(--tx1); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.plan__price span { font-size: 1rem; color: var(--tx3); margin-left: 4px; }
+.plan__alt { color: var(--tx2); margin-top: -6px; }
+.plan__lead { color: var(--tx2); font-size: 0.95rem; }
+.plan__list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 10px; flex: 1; }
+.plan__list li { position: relative; padding-left: 22px; color: var(--tx2); line-height: 1.5; }
+.plan__list li::before {
+  content: ''; position: absolute; left: 0; top: 0.6em; width: 10px; height: 2px; background: var(--teal);
+}
+.plan-pick { border: 0; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.plan-pick legend { color: var(--tx2); font-size: 0.95rem; margin-bottom: 10px; }
+.plan-pick__opt {
+  display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md);
+  cursor: pointer; color: var(--tx1);
+}
+.plan-pick__opt input { position: absolute; opacity: 0; pointer-events: none; }
+.plan-pick__opt small { color: var(--tx3); }
+.plan-pick__opt.is-on { border-color: var(--teal); background: var(--teal3); }
+.plan-pick__opt:focus-within { outline: 2px solid var(--teal); outline-offset: 2px; }
+.plan-faq { display: grid; gap: 18px; }
+.plan-faq dt { color: var(--tx1); font-weight: 600; margin-bottom: 4px; }
+.plan-faq dd { margin: 0; color: var(--tx2); line-height: 1.6; }

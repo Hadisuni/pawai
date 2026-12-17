@@ -25,11 +25,8 @@ export default function HelpPage() {
           <p style={{ marginBottom: 18 }}>
             For anything else &mdash; account questions, technical issues, or feedback &mdash; reach us directly:
           </p>
-          <p style={{ marginBottom: 8 }}>
-            <a href="mailto:contact.pawai.it@gmail.com" style={{ color: 'var(--teal)', textDecoration: 'underline' }}>contact.pawai.it@gmail.com</a>
-          </p>
           <p style={{ marginBottom: 18 }}>
-            <a href="tel:+17789004775" style={{ color: 'var(--teal)', textDecoration: 'underline' }}>+1 (778) 900-4775</a>
+            <a href="mailto:contact.pawai.it@gmail.com" style={{ color: 'var(--teal)', textDecoration: 'underline' }}>contact.pawai.it@gmail.com</a>
           </p>
           <p style={{ fontSize: '0.88rem', color: 'var(--tx3)' }}>
             PAWai is not a substitute for emergency veterinary care. If your pet is in immediate danger, contact your nearest veterinary emergency clinic right away.
