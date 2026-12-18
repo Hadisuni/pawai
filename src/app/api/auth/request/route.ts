@@ -4,6 +4,7 @@ import { isDbConfigured } from '@/lib/server/db';
 import { isEmailConfigured, sendLoginLinkEmail } from '@/lib/server/email';
 import { createLoginToken, safeInternalPath } from '@/lib/server/auth';
 import { logError, logInfo } from '@/lib/server/log';
+import { guardJsonPost } from '@/lib/server/requestGuard';
 
 // Requests a magic sign-in link. Env-gated by design (same posture as
 // /api/intake): with no DB or no email configured this fails loudly instead
@@ -14,8 +15,12 @@ export async function POST(req: Request) {
   if (!isDbConfigured() || !isEmailConfigured()) {
     return NextResponse.json({ error: 'Sign-in is not configured' }, { status: 503 });
   }
+  // Per-email throttling lives in createLoginToken; this adds a per-IP
+  // floor so one client can't rotate through many addresses.
+  const blocked = guardJsonPost(req, 'auth-request', { perIpLimit: 10 });
+  if (blocked) return blocked;
 
-  let body: { email?: unknown; name?: unknown; returnTo?: unknown };
+  let body: { email?: unknown; returnTo?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -23,7 +28,6 @@ export async function POST(req: Request) {
   }
 
   const email = typeof body.email === 'string' ? body.email.trim() : '';
-  const name = typeof body.name === 'string' ? body.name.trim() : undefined;
   // Unsafe values silently fall back to the default destination — a
   // crafted sign-in request must not get an error oracle out of this field.
   const returnTo = safeInternalPath(body.returnTo);
@@ -31,12 +35,9 @@ export async function POST(req: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     return NextResponse.json({ error: 'A valid email address is required' }, { status: 400 });
   }
-  if (name && name.length > 100) {
-    return NextResponse.json({ error: 'name is too long (max 100 characters)' }, { status: 400 });
-  }
 
   try {
-    const created = await createLoginToken(email, name);
+    const created = await createLoginToken(email) // no display name: this endpoint is unauthenticated, so it must not rename an existing owner;
     if (created === 'limited') {
       return NextResponse.json(
         { error: 'Too many sign-in links requested. Please wait a few minutes and use the most recent email.' },

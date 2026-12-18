@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { consumeLoginToken, safeInternalPath, SESSION_COOKIE, SESSION_TTL_MS } from '@/lib/server/auth';
 import { isDbConfigured } from '@/lib/server/db';
+import { sameOriginViolation } from '@/lib/server/requestGuard';
 
 // Redeems a magic-link token. POST-only, deliberately: the emailed link
 // itself is a GET to /signin/verify (a page that mutates nothing), so
@@ -12,6 +13,12 @@ import { isDbConfigured } from '@/lib/server/db';
 // are 303 so the browser follows with a GET, never a replayed POST.
 export async function POST(req: Request) {
   const url = new URL(req.url);
+
+  // Login CSRF guard: another site must not be able to auto-submit its own
+  // token here and sign the visitor into the attacker's account.
+  if (sameOriginViolation(req)) {
+    return NextResponse.redirect(new URL('/signin?error=invalid', url), 303);
+  }
 
   let token: string | null = null;
   let returnTo: string | null = null;

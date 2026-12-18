@@ -3,25 +3,9 @@ import { appOrigin } from '@/lib/server/origin';
 import { isDbConfigured } from '@/lib/server/db';
 import { saveSummaryToRecord } from '@/lib/server/recordStore';
 import { isEmailConfigured, sendSummaryEmail } from '@/lib/server/email';
-import { createSessionForOwner, SESSION_COOKIE, SESSION_TTL_MS } from '@/lib/server/auth';
+import { getSessionOwner } from '@/lib/server/auth';
+import { guardJsonPost, optionalString, rateLimited } from '@/lib/server/requestGuard';
 import { logError } from '@/lib/server/log';
-
-// Attaches the paw_session cookie when this request minted one (first-time
-// visitors are signed in transparently on save, so /dashboard doesn't wall
-// them out the moment DB auth is turned on — see server/auth.ts). No-op
-// when sessionToken is undefined (DB not configured, or the mint failed).
-function withSession(res: NextResponse, sessionToken: string | undefined): NextResponse {
-  if (sessionToken) {
-    res.cookies.set(SESSION_COOKIE, sessionToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: Math.floor(SESSION_TTL_MS / 1000),
-    });
-  }
-  return res;
-}
 
 export interface IntakePayload {
   ownerName: string;
@@ -61,14 +45,30 @@ const EXPERIENCE_LABELS: Record<string, string> = {
 // to a URL baked into source. The client shows an honest "service
 // unavailable" message and the visitor's summary stays on their device.
 export async function POST(req: Request) {
-  let body: Partial<IntakePayload>;
+  const blocked = guardJsonPost(req, 'intake');
+  if (blocked) return blocked;
+
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const parsed: unknown = await req.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
+    body = parsed as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const { ownerName, ownerEmail, petName, species, breed, age, sex, weight, selectedExperience, concern, message } = body;
+  // Every field must be a string when present: a number or object here used
+  // to throw on .trim() and surface as an unhandled 500.
+  const fields = ['ownerName', 'ownerEmail', 'petName', 'species', 'breed', 'age', 'sex', 'weight', 'selectedExperience', 'concern', 'message'] as const;
+  const values: Partial<Record<(typeof fields)[number], string>> = {};
+  for (const field of fields) {
+    const value = optionalString(body[field]);
+    if (value === null) {
+      return NextResponse.json({ error: `${field} must be a string` }, { status: 400 });
+    }
+    if (value !== undefined) values[field] = value;
+  }
+  const { ownerName, ownerEmail, petName, species, breed, age, sex, weight, selectedExperience, concern, message } = values;
   if (!ownerName?.trim() || !ownerEmail?.trim() || !petName?.trim() || !species?.trim() || !selectedExperience?.trim()) {
     return NextResponse.json(
       { error: 'ownerName, ownerEmail, petName, species, and selectedExperience are required' },
@@ -100,7 +100,15 @@ export async function POST(req: Request) {
     }
   }
 
-  const experienceLabel = EXPERIENCE_LABELS[selectedExperience.trim()] ?? selectedExperience.trim();
+  // This route can make n8n (or Resend) email the address in the body, so cap
+  // how often any one address can be mailed through it, on top of the
+  // per-IP limit in guardJsonPost.
+  if (rateLimited(`intake:to:${ownerEmail.trim().toLowerCase()}`, 3, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: 'Too many requests. Please try again later.' }, { status: 429 });
+  }
+
+  const experienceKey = selectedExperience.trim();
+  const experienceLabel = Object.hasOwn(EXPERIENCE_LABELS, experienceKey) ? EXPERIENCE_LABELS[experienceKey] : experienceKey;
 
   const payload: IntakePayload = {
     ownerName: ownerName.trim(),
@@ -117,41 +125,37 @@ export async function POST(req: Request) {
   const summaryText = message?.trim();
   const concernLabel = concern?.trim() || experienceLabel;
 
-  // Phase 0 persistence: when DATABASE_URL is set, a saved summary also lands
-  // in the durable record and the response carries its private link. A DB
-  // failure must never block the email path — the summary is still on the
-  // visitor's device and in their inbox.
+  // Phase 0 persistence. A summary is written to the durable record ONLY
+  // for a visitor who is already signed in as the owner named in the body.
+  // The email address in the body is never proof of identity: earlier this
+  // route upserted the owner for whatever email arrived and minted a
+  // session for it, which let anyone sign in as anyone (SEC-001). Visitors
+  // who aren't signed in keep the summary on their device and get it by
+  // email; they reach the durable record through the magic-link sign-in.
   let recordUrl: string | undefined;
-  let sessionToken: string | undefined;
   if (summaryText && isDbConfigured()) {
     try {
-      const { recordToken, ownerId } = await saveSummaryToRecord({
-        ownerEmail: payload.ownerEmail,
-        ownerName: payload.ownerName,
-        pet: {
-          name: payload.petName,
-          species: payload.species,
-          breed: payload.breed,
-          age: payload.age,
-          sex: payload.sex,
-          weight: payload.weight,
-        },
-        concern: concernLabel,
-        summaryText,
-      });
-      recordUrl = `${appOrigin()}/record/${recordToken}`;
-      // Auto-sign-in: this is the visitor's first save, so there's nothing
-      // to "log into" yet from their point of view — a forced /signin step
-      // here would just be friction. Returning on another device still goes
-      // through the magic-link flow. A failure here must not block saving.
-      try {
-        const session = await createSessionForOwner(ownerId);
-        sessionToken = session.rawToken;
-      } catch (err) {
-        logError('api/intake', 'auto session mint failed', err);
+      const owner = await getSessionOwner();
+      if (owner && owner.email.toLowerCase() === payload.ownerEmail.toLowerCase()) {
+        const { recordToken } = await saveSummaryToRecord({
+          ownerEmail: payload.ownerEmail,
+          // Display name changes only through an authenticated path.
+          ownerName: undefined,
+          pet: {
+            name: payload.petName,
+            species: payload.species,
+            breed: payload.breed,
+            age: payload.age,
+            sex: payload.sex,
+            weight: payload.weight,
+          },
+          concern: concernLabel,
+          summaryText,
+        });
+        recordUrl = `${appOrigin()}/record/${recordToken}`;
       }
     } catch (err) {
-      console.error('[api/intake] record persistence failed:', err);
+      logError('api/intake', 'record persistence failed', err);
     }
   }
 
@@ -192,7 +196,7 @@ export async function POST(req: Request) {
   if (!webhookUrl) {
     if (userEmailSent) {
       console.warn('[api/intake] N8N_WEBHOOK_URL not configured — skipping sheet/admin forward');
-      return withSession(NextResponse.json<IntakeResponse>(response), sessionToken);
+      return NextResponse.json<IntakeResponse>(response);
     }
     console.error('[api/intake] N8N_WEBHOOK_URL is not configured — refusing to send');
     return NextResponse.json({ error: 'Email service is not configured' }, { status: 503 });
@@ -232,15 +236,15 @@ export async function POST(req: Request) {
 
     if (!res.ok) {
       console.error('[api/intake] n8n webhook responded with', res.status);
-      if (userEmailSent) return withSession(NextResponse.json<IntakeResponse>(response), sessionToken);
+      if (userEmailSent) return NextResponse.json<IntakeResponse>(response);
       // Honest failure: the UI must never claim "emailed" when nothing sent.
       return NextResponse.json({ error: 'Email service is unavailable' }, { status: 502 });
     }
 
-    return withSession(NextResponse.json<IntakeResponse>(response), sessionToken);
+    return NextResponse.json<IntakeResponse>(response);
   } catch (err) {
     console.error('[api/intake] n8n webhook call failed:', err);
-    if (userEmailSent) return withSession(NextResponse.json<IntakeResponse>(response), sessionToken);
+    if (userEmailSent) return NextResponse.json<IntakeResponse>(response);
     return NextResponse.json({ error: 'Email service is unavailable' }, { status: 502 });
   }
 }

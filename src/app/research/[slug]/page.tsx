@@ -78,7 +78,7 @@ export default async function ResearchInsightPage({ params }: { params: Promise<
 
   return (
     <article className="sec blog-article" aria-labelledby="research-article-h1">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
       <div className="wrap blog-article__wrap">
         <Link href="/research" className="blog-article__back" data-r>← Back to Research</Link>

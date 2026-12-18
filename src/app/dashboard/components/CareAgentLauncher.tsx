@@ -137,10 +137,15 @@ function greetingFor(pet: PetInfo): string {
   return `Hi — I can help with ${pet.name}'s record, symptoms, reminders, or prepare a vet-ready summary. What would you like to do?`;
 }
 
-interface QuickAction {
-  label: string;
-  onClick: () => void;
-}
+type QuickActionId = 'health' | 'question' | 'profile' | 'summary' | 'timeline';
+
+const QUICK_ACTIONS: ReadonlyArray<{ id: QuickActionId; label: string }> = [
+  { id: 'health', label: 'Start health check' },
+  { id: 'question', label: 'Ask a care question' },
+  { id: 'profile', label: 'Update record' },
+  { id: 'summary', label: 'Prepare vet summary' },
+  { id: 'timeline', label: 'Review timeline' },
+];
 
 interface LauncherProps {
   pet: PetInfo;
@@ -290,16 +295,33 @@ function CareAgentPanel({ pet, entries, latestSummary, onStartHealthCheck, onNav
     setDraft('');
   }
 
-  const quickActions: QuickAction[] = [
-    { label: 'Start health check', onClick: () => { onClose(); onStartHealthCheck(); } },
-    { label: 'Ask a care question', onClick: () => { if (live && !connected) startText(); } },
-    { label: 'Update record', onClick: () => { onClose(); onNavigate('profile'); } },
-    {
-      label: 'Prepare vet summary',
-      onClick: () => { onClose(); latestSummary ? onNavigate('summary') : onStartHealthCheck(); },
-    },
-    { label: 'Review timeline', onClick: () => { onClose(); onNavigate('timeline'); } },
-  ];
+  // One handler for every quick action, called only from the click event.
+  // (Building closures over refs into an array during render tripped
+  // react-hooks/refs; a switch on a stable id doesn't.)
+  function runQuickAction(id: QuickActionId) {
+    switch (id) {
+      case 'health':
+        onClose();
+        onStartHealthCheck();
+        break;
+      case 'question':
+        if (live && !connected) startText();
+        break;
+      case 'profile':
+        onClose();
+        onNavigate('profile');
+        break;
+      case 'summary':
+        onClose();
+        if (latestSummary) onNavigate('summary');
+        else onStartHealthCheck();
+        break;
+      case 'timeline':
+        onClose();
+        onNavigate('timeline');
+        break;
+    }
+  }
 
   return (
     <div
@@ -335,12 +357,12 @@ function CareAgentPanel({ pet, entries, latestSummary, onStartHealthCheck, onNav
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        {quickActions.map((a) => (
+        {QUICK_ACTIONS.map((a) => (
           <button
             key={a.label}
             type="button"
             className="btn btn--ghost btn--sm"
-            onClick={a.onClick}
+            onClick={() => runQuickAction(a.id)}
             style={{ textAlign: 'left' }}
           >
             {a.label}

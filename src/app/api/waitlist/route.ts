@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guardJsonPost } from '@/lib/server/requestGuard';
 
 export interface WaitlistPayload {
   name: string;
@@ -17,15 +18,20 @@ const PLAN_LABELS: Record<WaitlistPayload['plan'], string> = {
 // "contact" submission, so it lands in the same sheet/admin notification
 // and CRM forward as the contact form. Env-only by design, like api/intake.
 export async function POST(req: Request) {
-  let body: Partial<WaitlistPayload>;
+  const blocked = guardJsonPost(req, 'waitlist', { perIpLimit: 5 });
+  if (blocked) return blocked;
+
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const parsed: unknown = await req.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
+    body = parsed as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const name = body.name?.trim() ?? '';
-  const email = body.email?.trim() ?? '';
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const email = typeof body.email === 'string' ? body.email.trim() : '';
   const plan = body.plan;
 
   if (!name || !email || (plan !== 'monthly' && plan !== 'yearly')) {

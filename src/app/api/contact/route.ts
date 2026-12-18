@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { guardJsonPost, optionalString } from '@/lib/server/requestGuard';
 
 export interface ContactPayload {
   name: string;
@@ -9,14 +10,25 @@ export interface ContactPayload {
 
 // Env-only by design: no hardcoded production fallback (see api/intake).
 export async function POST(req: Request) {
-  let body: Partial<ContactPayload>;
+  const blocked = guardJsonPost(req, 'contact', { perIpLimit: 5 });
+  if (blocked) return blocked;
+
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const parsed: unknown = await req.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
+    body = parsed as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const { name, email, phone, message } = body;
+  const name = optionalString(body.name);
+  const email = optionalString(body.email);
+  const phone = optionalString(body.phone);
+  const message = optionalString(body.message);
+  if (name === null || email === null || phone === null || message === null) {
+    return NextResponse.json({ error: 'fields must be strings' }, { status: 400 });
+  }
   if (!name?.trim() || !email?.trim() || !message?.trim()) {
     return NextResponse.json({ error: 'name, email, and message are required' }, { status: 400 });
   }
@@ -44,9 +56,12 @@ export async function POST(req: Request) {
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    // Same shared secret as intake/waitlist, so the n8n webhook can require it.
+    if (process.env.N8N_API_KEY) headers['Authorization'] = `Bearer ${process.env.N8N_API_KEY}`;
     const res = await fetch(webhookUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
