@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "crm:check": "node scripts/crm-check.mjs"
   },
   "dependencies": {
     "@elevenlabs/react": "^1.9.0",

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { guardJsonPost, optionalString } from '@/lib/server/requestGuard';
+import { scheduleCrmDelivery } from '@/lib/server/crm';
 
 export interface ContactPayload {
   name: string;
@@ -46,6 +47,17 @@ export async function POST(req: Request) {
     phone: phone?.trim(),
     message: message.trim(),
   };
+
+  // Every accepted message is copied to the SUNAI CRM, in the background and
+  // independently of n8n. A no-op until the CRM_* variables are set.
+  scheduleCrmDelivery({
+    kind: 'contact',
+    submissionId: crypto.randomUUID(),
+    name: payload.name,
+    email: payload.email,
+    phone: payload.phone,
+    message: payload.message,
+  });
 
   const webhookUrl = process.env.BOOKING_WEBHOOK_URL;
   if (!webhookUrl) {

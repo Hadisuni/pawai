@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { guardJsonPost } from '@/lib/server/requestGuard';
+import { scheduleCrmDelivery } from '@/lib/server/crm';
 
 export interface WaitlistPayload {
   name: string;
@@ -15,8 +16,9 @@ const PLAN_LABELS: Record<WaitlistPayload['plan'], string> = {
 
 // PAWai Plus waitlist. No payment is taken anywhere: this only records
 // interest. It reuses the existing n8n pipeline (N8N_WEBHOOK_URL) as a
-// "contact" submission, so it lands in the same sheet/admin notification
-// and CRM forward as the contact form. Env-only by design, like api/intake.
+// "contact" submission, so it lands in the same sheet/admin notification as
+// the contact form, and is copied straight to the SUNAI CRM (lib/server/crm).
+// Env-only by design, like api/intake.
 export async function POST(req: Request) {
   const blocked = guardJsonPost(req, 'waitlist', { perIpLimit: 5 });
   if (blocked) return blocked;
@@ -43,6 +45,18 @@ export async function POST(req: Request) {
   if (name.length > 100) {
     return NextResponse.json({ error: 'name is too long (max 100 characters)' }, { status: 400 });
   }
+
+  // Every accepted signup is also copied straight to the SUNAI CRM, in the
+  // background and independently of n8n. A no-op until the CRM_* variables
+  // are set.
+  scheduleCrmDelivery({
+    kind: 'waitlist',
+    submissionId: crypto.randomUUID(),
+    name,
+    email,
+    plan,
+    planLabel: PLAN_LABELS[plan],
+  });
 
   const webhookUrl = process.env.N8N_WEBHOOK_URL;
   if (!webhookUrl) {

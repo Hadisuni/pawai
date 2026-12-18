@@ -6,6 +6,7 @@ import { isEmailConfigured, sendSummaryEmail } from '@/lib/server/email';
 import { getSessionOwner } from '@/lib/server/auth';
 import { guardJsonPost, optionalString, rateLimited } from '@/lib/server/requestGuard';
 import { logError } from '@/lib/server/log';
+import { scheduleCrmDelivery } from '@/lib/server/crm';
 
 export interface IntakePayload {
   ownerName: string;
@@ -125,6 +126,26 @@ export async function POST(req: Request) {
   const summaryText = message?.trim();
   const concernLabel = concern?.trim() || experienceLabel;
 
+  // The id the visitor gets back as sessionId is also the identity of this
+  // submission in the CRM timeline, so a retried CRM write updates one entry
+  // instead of adding a second.
+  const sessionId = crypto.randomUUID();
+
+  // Every accepted lead is copied to the SUNAI CRM, in the background and
+  // independently of n8n and email: either side may be down on its own, and
+  // nothing the CRM does can change this response. A no-op until the CRM_*
+  // variables are set.
+  scheduleCrmDelivery({
+    kind: 'intake',
+    submissionId: sessionId,
+    ownerName: payload.ownerName,
+    ownerEmail: payload.ownerEmail,
+    pet: { name: payload.petName, species: payload.species, breed: payload.breed, age: payload.age, sex: payload.sex, weight: payload.weight },
+    concern: concernLabel,
+    experience: experienceLabel,
+    summary: summaryText,
+  });
+
   // Phase 0 persistence. A summary is written to the durable record ONLY
   // for a visitor who is already signed in as the owner named in the body.
   // The email address in the body is never proof of identity: earlier this
@@ -160,7 +181,7 @@ export async function POST(req: Request) {
   }
 
   const response: IntakeResponse = {
-    sessionId: crypto.randomUUID(),
+    sessionId,
     ownerName: payload.ownerName,
     pet: { name: payload.petName, species: payload.species, breed: payload.breed, age: payload.age, sex: payload.sex, weight: payload.weight },
     selectedExperience: payload.selectedExperience,
