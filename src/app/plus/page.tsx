@@ -10,23 +10,35 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const FREE = [
-  'Urgency check with all four levels, from routine to emergency',
-  'Chat about what you are seeing',
-  'Vet-ready summary after every check',
-  'Your pet’s record on this device',
-  'Emergency steps and when to go now',
-  'Articles and the evidence library',
+type Cell = 'yes' | 'no' | 'soon';
+
+// Rows mirror what the demo and the app actually offer. Plus rows are plans
+// on the waitlist, not live features, so they read "Planned" / "Coming soon".
+const ROWS: Array<{ feature: string; free: Cell; plus: Cell }> = [
+  { feature: 'Urgency check with four levels, from routine to emergency', free: 'yes', plus: 'yes' },
+  { feature: 'Chat about what you are seeing', free: 'yes', plus: 'yes' },
+  { feature: 'Vet-ready summary after every check', free: 'yes', plus: 'yes' },
+  { feature: 'Your pet’s record, to print or save as PDF for your vet', free: 'yes', plus: 'yes' },
+  { feature: 'Emergency steps and when to go now', free: 'yes', plus: 'yes' },
+  { feature: 'Articles and the evidence library', free: 'yes', plus: 'yes' },
+  { feature: 'Send the record to your vet with one secure link', free: 'no', plus: 'soon' },
+  { feature: 'Reminders by email for vaccines, medicines and weigh-ins', free: 'no', plus: 'soon' },
+  { feature: 'Share the record with family and pet sitters', free: 'no', plus: 'soon' },
+  { feature: 'Several pets, synced on every device', free: 'no', plus: 'soon' },
+  { feature: 'More time with the voice care assistant', free: 'no', plus: 'soon' },
+  { feature: 'Flying with your pet: travel paperwork help', free: 'no', plus: 'soon' },
 ];
 
-const PLUS: Array<{ title: string; soon?: boolean }> = [
-  { title: 'Send the record to your vet with one secure link' },
-  { title: 'Reminders by email for vaccines, medicines and weigh-ins' },
-  { title: 'Share the record with family and pet sitters' },
-  { title: 'Several pets, synced on every device' },
-  { title: 'More time with the voice care assistant' },
-  { title: 'Flying with your pet: travel paperwork help', soon: true },
-];
+const CELL_TEXT: Record<Cell, string> = { yes: 'Included', no: 'Not included', soon: 'Planned' };
+
+function PlanCell({ value }: { value: Cell }) {
+  return (
+    <td className={`plan-table__cell plan-table__cell--${value}`}>
+      <span aria-hidden="true">{value === 'yes' ? '✓' : value === 'soon' ? 'Planned' : '–'}</span>
+      <span className="sr-only">{CELL_TEXT[value]}</span>
+    </td>
+  );
+}
 
 const FAQ: Array<[string, string]> = [
   [
@@ -63,38 +75,44 @@ export default function PlusPage() {
         </div>
       </section>
 
-      <section className="sec" aria-label="Free and Plus compared">
-        <div className="wrap plans">
-          <article className="plan" data-r>
-            <h2 className="plan__name">Free</h2>
-            <p className="plan__price">CA$0</p>
-            <ul className="plan__list">
-              {FREE.map((item) => <li key={item}>{item}</li>)}
-            </ul>
-            <Link href="/welcome" className="btn btn--ghost btn--md" style={{ justifyContent: 'center' }}>
-              Start free
-            </Link>
-          </article>
-
-          <article className="plan plan--plus" data-r data-d="1">
-            <h2 className="plan__name">Plus</h2>
-            <p className="plan__price">
-              CA$4.99<span>/month</span>
-            </p>
-            <p className="plan__alt">or CA$39 a year</p>
-            <p className="plan__lead">Everything in Free, and:</p>
-            <ul className="plan__list">
-              {PLUS.map((item) => (
-                <li key={item.title}>
-                  {item.title}
-                  {item.soon && <span className="plan__soon">Coming soon</span>}
-                </li>
+      <section className="sec" aria-labelledby="compare-h2">
+        <div className="wrap" style={{ maxWidth: 820, margin: '0 auto' }}>
+          <h2 id="compare-h2" style={{ fontFamily: 'var(--font-d)', fontSize: '1.4rem', marginBottom: 12, color: 'var(--tx1)' }}>
+            Free and Plus, side by side
+          </h2>
+          <p style={{ color: 'var(--tx2)', marginBottom: 20 }}>
+            Free covers everything you need to decide whether to see a vet, and to arrive prepared. Plus is for
+            keeping your pet&apos;s history in one place: the record goes to your clinic, reminders come to you, and
+            family sees the same history. The urgency check stays free.
+          </p>
+          <table className="plan-table">
+            <caption className="sr-only">What is in Free and what Plus adds</caption>
+            <thead>
+              <tr>
+                <th scope="col">What you get</th>
+                <th scope="col">
+                  Free<small>CA$0</small>
+                </th>
+                <th scope="col">
+                  Plus<small>CA$4.99/month or CA$39/year</small>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {ROWS.map((row) => (
+                <tr key={row.feature}>
+                  <th scope="row">{row.feature}</th>
+                  <PlanCell value={row.free} />
+                  <PlanCell value={row.plus} />
+                </tr>
               ))}
-            </ul>
-            <a href="#waitlist" className="btn btn--pri btn--md" style={{ justifyContent: 'center' }}>
-              Join the waitlist
-            </a>
-          </article>
+            </tbody>
+          </table>
+          <p className="plan-table__note">Plus prices are a proposal. Nothing is charged while the waitlist runs.</p>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 20 }}>
+            <Link href="/welcome" className="btn btn--ghost btn--md">Start free</Link>
+            <a href="#waitlist" className="btn btn--pri btn--md">Join the Plus waitlist</a>
+          </div>
         </div>
       </section>
 
